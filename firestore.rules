@@ -1,0 +1,113 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(email) {
+      return isAuthenticated() && request.auth.token.email == email;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && 
+             request.auth.token.email == "maaza8919@gmail.com" && 
+             request.auth.token.email_verified == true;
+    }
+
+    function ownsBusiness(businessId) {
+      return isAuthenticated() && 
+             (get(/databases/$(database)/documents/businesses/$(businessId)).data.ownerEmail == request.auth.token.email || isAdmin());
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+    
+    function isValidBusiness(data) {
+      return data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.ownerEmail is string && data.ownerEmail == request.auth.token.email;
+    }
+
+    function isValidAccount(data) {
+      return data.businessId is string &&
+             data.name in ['Cash', 'Bank', 'UPI'] &&
+             data.balance is number;
+    }
+
+    function isValidSale(data) {
+      return data.businessId is string &&
+             data.amount is number && data.amount >= 0 &&
+             data.paymentMode in ['Cash', 'Bank', 'UPI'] &&
+             data.date is string;
+    }
+
+    function isValidExpense(data) {
+      return data.businessId is string &&
+             data.amount is number && data.amount >= 0 &&
+             data.category in ['Rent', 'Salary', 'Transport', 'Misc', 'Auto'] &&
+             data.date is string;
+    }
+
+    function isValidInventory(data) {
+      return data.businessId is string &&
+             data.amount is number && data.amount >= 0 &&
+             data.date is string;
+    }
+
+    function isValidSettings(data) {
+      return data.businessId is string &&
+             data.monthlyBudget is number &&
+             data.autoExpenseAmount is number;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /businesses/{businessId} {
+      allow read: if isAuthenticated() && (resource.data.ownerEmail == request.auth.token.email || isAdmin());
+      allow create: if isAuthenticated() && isValidBusiness(request.resource.data);
+      allow update: if isAuthenticated() && isValidBusiness(request.resource.data) && (resource.data.ownerEmail == request.auth.token.email || isAdmin());
+      allow delete: if isAuthenticated() && (resource.data.ownerEmail == request.auth.token.email || isAdmin());
+    }
+
+    match /accounts/{accountId} {
+      allow read: if isAuthenticated() && ownsBusiness(resource.data.businessId);
+      allow create: if isAuthenticated() && isValidAccount(request.resource.data) && ownsBusiness(request.resource.data.businessId);
+      allow update: if isAuthenticated() && isValidAccount(request.resource.data) && ownsBusiness(resource.data.businessId);
+      allow delete: if isAuthenticated() && ownsBusiness(resource.data.businessId);
+    }
+
+    match /sales/{saleId} {
+      allow read: if isAuthenticated() && ownsBusiness(resource.data.businessId);
+      allow create: if isAuthenticated() && isValidSale(request.resource.data) && ownsBusiness(request.resource.data.businessId);
+      allow update: if isAuthenticated() && isValidSale(request.resource.data) && ownsBusiness(resource.data.businessId);
+      allow delete: if isAuthenticated() && ownsBusiness(resource.data.businessId);
+    }
+
+    match /expenses/{expenseId} {
+      allow read: if isAuthenticated() && ownsBusiness(resource.data.businessId);
+      allow create: if isAuthenticated() && isValidExpense(request.resource.data) && ownsBusiness(request.resource.data.businessId);
+      allow update: if isAuthenticated() && isValidExpense(request.resource.data) && ownsBusiness(resource.data.businessId);
+      allow delete: if isAuthenticated() && ownsBusiness(resource.data.businessId);
+    }
+
+    match /inventory/{inventoryId} {
+      allow read: if isAuthenticated() && ownsBusiness(resource.data.businessId);
+      allow create: if isAuthenticated() && isValidInventory(request.resource.data) && ownsBusiness(request.resource.data.businessId);
+      allow update: if isAuthenticated() && isValidInventory(request.resource.data) && ownsBusiness(resource.data.businessId);
+      allow delete: if isAuthenticated() && ownsBusiness(resource.data.businessId);
+    }
+
+    match /settings/{settingId} {
+      allow read: if isAuthenticated() && ownsBusiness(resource.data.businessId);
+      allow create: if isAuthenticated() && isValidSettings(request.resource.data) && ownsBusiness(request.resource.data.businessId);
+      allow update: if isAuthenticated() && isValidSettings(request.resource.data) && ownsBusiness(resource.data.businessId);
+      allow delete: if isAuthenticated() && ownsBusiness(resource.data.businessId);
+    }
+  }
+}

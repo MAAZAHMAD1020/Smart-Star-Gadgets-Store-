@@ -1,0 +1,87 @@
+{
+  "entities": {
+    "Business": {
+      "title": "Business",
+      "description": "A business entity managed by the user.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Name of the business." },
+        "ownerEmail": { "type": "string", "description": "Email of the owner." },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "ownerEmail"]
+    },
+    "Account": {
+      "title": "Account",
+      "description": "A financial account (Cash, Bank, UPI) for a business.",
+      "type": "object",
+      "properties": {
+        "businessId": { "type": "string" },
+        "name": { "type": "string", "enum": ["Cash", "Bank", "UPI"] },
+        "balance": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["businessId", "name", "balance"]
+    },
+    "Sale": {
+      "title": "Sale",
+      "description": "A daily sales entry.",
+      "type": "object",
+      "properties": {
+        "businessId": { "type": "string" },
+        "amount": { "type": "number" },
+        "paymentMode": { "type": "string", "enum": ["Cash", "Bank", "UPI"] },
+        "date": { "type": "string", "format": "date" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["businessId", "amount", "paymentMode", "date"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "A daily expense entry.",
+      "type": "object",
+      "properties": {
+        "businessId": { "type": "string" },
+        "amount": { "type": "number" },
+        "category": { "type": "string", "enum": ["Rent", "Salary", "Transport", "Misc", "Auto"] },
+        "date": { "type": "string", "format": "date" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["businessId", "amount", "category", "date"]
+    },
+    "Inventory": {
+      "title": "Inventory",
+      "description": "Incoming stock entry.",
+      "type": "object",
+      "properties": {
+        "businessId": { "type": "string" },
+        "productName": { "type": "string" },
+        "amount": { "type": "number" },
+        "quantity": { "type": "number" },
+        "date": { "type": "string", "format": "date" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["businessId", "amount", "date"]
+    },
+    "Settings": {
+      "title": "Settings",
+      "description": "Business-specific settings.",
+      "type": "object",
+      "properties": {
+        "businessId": { "type": "string" },
+        "monthlyBudget": { "type": "number" },
+        "autoExpenseEnabled": { "type": "boolean" },
+        "autoExpenseAmount": { "type": "number" }
+      },
+      "required": ["businessId"]
+    }
+  },
+  "firestore": {
+    "/businesses": { "schema": "Business", "description": "Collection of businesses." },
+    "/accounts": { "schema": "Account", "description": "Collection of financial accounts." },
+    "/sales": { "schema": "Sale", "description": "Collection of sales transactions." },
+    "/expenses": { "schema": "Expense", "description": "Collection of expense transactions." },
+    "/inventory": { "schema": "Inventory", "description": "Collection of inventory stock entries." },
+    "/settings": { "schema": "Settings", "description": "Collection of business settings." }
+  }
+}
