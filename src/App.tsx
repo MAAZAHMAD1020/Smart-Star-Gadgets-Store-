@@ -16,7 +16,9 @@ import {
   Download,
   Upload,
   RefreshCw,
-  Search
+  Search,
+  Mail,
+  Lock
 } from 'lucide-react';
 import { 
   collection, 
@@ -51,7 +53,7 @@ import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
 import { format, parseISO } from 'date-fns';
-import { db, auth, signIn, logOut } from './firebase';
+import { db, auth, signIn, signInManual, registerManual, logOut } from './firebase';
 import { Business, Account, Sale, Expense, Inventory, Settings } from './types';
 import { formatCurrency, formatDate, formatDateTime } from './utils';
 
@@ -256,6 +258,11 @@ function App() {
   const [historyDateFilter, setHistoryDateFilter] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [historyEndDateFilter, setHistoryEndDateFilter] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [isImporting, setIsImporting] = useState(false);
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginError, setLoginError] = useState('');
+  const [loginLoading, setLoginLoading] = useState(false);
+  const [isRegistering, setIsRegistering] = useState(false);
   const [showAnalytics, setShowAnalytics] = useState(false);
   const [analyticsRange, setAnalyticsRange] = useState({
     start: format(new Date(new Date().setDate(new Date().getDate() - 30)), 'yyyy-MM-dd'),
@@ -832,6 +839,36 @@ function App() {
 
   // --- Render Helpers ---
 
+  const handleManualLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginError('');
+    setLoginLoading(true);
+    try {
+      if (isRegistering) {
+        await registerManual(loginEmail, loginPassword);
+      } else {
+        await signInManual(loginEmail, loginPassword);
+      }
+    } catch (err: any) {
+      console.error('Login error:', err);
+      if (err.code === 'auth/email-already-in-use') {
+        setLoginError('This email is already registered. Please login instead.');
+      } else if (err.code === 'auth/weak-password') {
+        setLoginError('Password should be at least 6 characters.');
+      } else if (err.code === 'auth/invalid-email') {
+        setLoginError('Please enter a valid email address.');
+      } else if (err.code === 'auth/operation-not-allowed') {
+        setLoginError('Email/Password login is not enabled in Firebase Console. Please enable it under Authentication > Sign-in method.');
+      } else if (err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password' || err.code === 'auth/invalid-credential') {
+        setLoginError('Invalid email or password. Please check your credentials.');
+      } else {
+        setLoginError(`Error: ${err.message || 'Something went wrong. Please try again.'}`);
+      }
+    } finally {
+      setLoginLoading(false);
+    }
+  };
+
   if (loading) return (
     <div className="min-h-screen flex items-center justify-center bg-[#f5f5f0]">
       <RefreshCw className="w-8 h-8 text-[#004d40] animate-spin" />
@@ -840,15 +877,77 @@ function App() {
 
   if (!user) return (
     <div className="min-h-screen flex items-center justify-center bg-[#f5f5f0] p-4">
-      <Card className="w-full max-w-md text-center space-y-6 p-8">
-        <div className="w-20 h-20 bg-[#004d40] rounded-3xl flex items-center justify-center mx-auto shadow-lg">
-          <Building2 className="w-10 h-10 text-[#fbc02d]" />
+      <Card className="w-full max-w-md space-y-6 p-8">
+        <div className="text-center space-y-4">
+          <div className="w-20 h-20 bg-[#004d40] rounded-3xl flex items-center justify-center mx-auto shadow-lg">
+            <Building2 className="w-10 h-10 text-[#fbc02d]" />
+          </div>
+          <div className="space-y-2">
+            <h1 className="text-3xl font-bold text-[#004d40]">Smart Manager</h1>
+            <p className="text-gray-500">Manage your business accounts with ease</p>
+          </div>
         </div>
-        <div className="space-y-2">
-          <h1 className="text-3xl font-bold text-[#004d40]">Smart Manager</h1>
-          <p className="text-gray-500">Manage your business accounts with ease</p>
+
+        <form onSubmit={handleManualLogin} className="space-y-4">
+          <div className="space-y-1">
+            <label className="text-sm font-medium text-gray-700 flex items-center gap-2">
+              <Mail className="w-4 h-4" /> Email Address
+            </label>
+            <input 
+              type="email"
+              value={loginEmail}
+              onChange={(e) => setLoginEmail(e.target.value)}
+              className="w-full px-4 py-2 rounded-xl border border-gray-200 focus:ring-2 focus:ring-[#004d40] focus:border-transparent outline-none transition-all"
+              placeholder="admin@smartmanager.com"
+              required
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-sm font-medium text-gray-700 flex items-center gap-2">
+              <Lock className="w-4 h-4" /> Password
+            </label>
+            <input 
+              type="password"
+              value={loginPassword}
+              onChange={(e) => setLoginPassword(e.target.value)}
+              className="w-full px-4 py-2 rounded-xl border border-gray-200 focus:ring-2 focus:ring-[#004d40] focus:border-transparent outline-none transition-all"
+              placeholder="••••••••"
+              required
+            />
+          </div>
+          
+          {loginError && (
+            <p className="text-red-500 text-xs font-bold text-center">{loginError}</p>
+          )}
+
+          <Button type="submit" className="w-full py-4 text-lg" disabled={loginLoading}>
+            {loginLoading ? (
+              <RefreshCw className="w-6 h-6 animate-spin" />
+            ) : (
+              isRegistering ? 'Register' : 'Login'
+            )}
+          </Button>
+        </form>
+
+        <div className="text-center">
+          <button 
+            onClick={() => setIsRegistering(!isRegistering)}
+            className="text-sm text-[#004d40] font-bold hover:underline"
+          >
+            {isRegistering ? 'Already have an account? Login' : "Don't have an account? Register"}
+          </button>
         </div>
-        <Button onClick={signIn} className="w-full py-4 text-lg">
+
+        <div className="relative py-4">
+          <div className="absolute inset-0 flex items-center">
+            <div className="w-full border-t border-gray-200"></div>
+          </div>
+          <div className="relative flex justify-center text-xs uppercase">
+            <span className="bg-[#f5f5f0] px-2 text-gray-500">Or continue with</span>
+          </div>
+        </div>
+
+        <Button onClick={signIn} variant="outline" className="w-full py-3">
           Login with Google
         </Button>
       </Card>
